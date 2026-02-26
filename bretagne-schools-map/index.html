@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Établissements scolaires publics de Bretagne</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f4f8;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a3a5c, #2a6496);
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    header h1 span {
+      font-size: 0.85rem;
+      font-weight: 400;
+      opacity: 0.8;
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 2px solid rgba(255,255,255,0.5);
+      background: transparent;
+      color: white;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn.active {
+      background: white;
+      color: #1a3a5c;
+      border-color: white;
+      font-weight: 600;
+    }
+
+    .filter-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    .filter-btn.active:hover {
+      background: #f0f4f8;
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+    }
+
+    /* Stats panel */
+    #stats {
+      position: absolute;
+      bottom: 30px;
+      left: 14px;
+      z-index: 1000;
+      background: white;
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+      font-size: 0.85rem;
+      min-width: 200px;
+    }
+
+    #stats h3 {
+      font-size: 0.9rem;
+      color: #1a3a5c;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 6px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 5px 0;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.lycee { background: #e74c3c; }
+    .dot.college { background: #3498db; }
+
+    /* Legend */
+    #legend {
+      position: absolute;
+      top: 80px;
+      right: 14px;
+      z-index: 1000;
+      background: white;
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+      font-size: 0.85rem;
+    }
+
+    #legend h3 {
+      font-size: 0.9rem;
+      color: #1a3a5c;
+      margin-bottom: 8px;
+    }
+
+    /* Loading overlay */
+    #loading {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(240, 244, 248, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      gap: 16px;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 5px solid #d0dce8;
+      border-top-color: #2a6496;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    #loading p {
+      color: #1a3a5c;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    #loading small {
+      color: #666;
+      font-size: 0.8rem;
+    }
+
+    /* Error banner */
+    #error-banner {
+      display: none;
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2000;
+      background: #e74c3c;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    /* Popup */
+    .leaflet-popup-content {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      min-width: 200px;
+    }
+
+    .popup-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #1a3a5c;
+      margin-bottom: 6px;
+    }
+
+    .popup-type {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: white;
+      margin-bottom: 8px;
+    }
+
+    .popup-type.lycee { background: #e74c3c; }
+    .popup-type.college { background: #3498db; }
+
+    .popup-info {
+      color: #444;
+      font-size: 0.82rem;
+    }
+
+    .popup-info strong {
+      color: #222;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>
+      Établissements scolaires publics — Bretagne
+      <span>Lycées &amp; Collèges</span>
+    </h1>
+    <div class="controls">
+      <button class="filter-btn active" id="btn-all" onclick="setFilter('all')">Tous</button>
+      <button class="filter-btn" id="btn-lycee" onclick="setFilter('lycee')">Lycées</button>
+      <button class="filter-btn" id="btn-college" onclick="setFilter('college')">Collèges</button>
+    </div>
+  </header>
+
+  <div id="map">
+    <div id="loading">
+      <div class="spinner"></div>
+      <p>Chargement des établissements...</p>
+      <small>Données : data.education.gouv.fr</small>
+    </div>
+    <div id="error-banner"></div>
+  </div>
+
+  <div id="stats">
+    <h3>Résumé</h3>
+    <div class="stat-row"><span class="dot lycee"></span><span id="count-lycee">—</span> lycées</div>
+    <div class="stat-row"><span class="dot college"></span><span id="count-college">—</span> collèges</div>
+    <div class="stat-row" style="margin-top:4px; padding-top:6px; border-top:1px solid #eee;">
+      <strong>Total : <span id="count-total">—</span></strong>
+    </div>
+  </div>
+
+  <div id="legend">
+    <h3>Légende</h3>
+    <div class="stat-row"><span class="dot lycee"></span> Lycée public</div>
+    <div class="stat-row"><span class="dot college"></span> Collège public</div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // ── Map init ─────────────────────────────────────────────────────────────
+    const map = L.map('map').setView([48.2, -2.9], 8);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Données : <a href="https://data.education.gouv.fr">data.education.gouv.fr</a>',
+      maxZoom: 18
+    }).addTo(map);
+
+    // ── Marker icons ──────────────────────────────────────────────────────────
+    function makeIcon(color) {
+      return L.divIcon({
+        className: '',
+        html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">
+          <path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 21 13 21S26 22.75 26 13C26 5.82 20.18 0 13 0z" fill="${color}" stroke="white" stroke-width="1.5"/>
+          <circle cx="13" cy="13" r="5" fill="white"/>
+        </svg>`,
+        iconSize: [26, 34],
+        iconAnchor: [13, 34],
+        popupAnchor: [0, -34]
+      });
+    }
+
+    const icons = {
+      lycee:   makeIcon('#e74c3c'),
+      college: makeIcon('#3498db')
+    };
+
+    // ── Data & layers ─────────────────────────────────────────────────────────
+    let allMarkers = [];
+    const layerGroup = L.layerGroup().addTo(map);
+    let currentFilter = 'all';
+
+    // ── Fetch all pages from API ──────────────────────────────────────────────
+    async function fetchAll() {
+      const BASE = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-annuaire-education/records';
+      const WHERE = encodeURIComponent(
+        `region_academique_name="Bretagne" AND statut_public_prive="Public" AND (type_etablissement="Lycée" OR type_etablissement="Collège")`
+      );
+      const FIELDS = 'nom_etablissement,type_etablissement,adresse_1,code_postal,nom_commune,latitude,longitude,mail,telephone';
+      const LIMIT = 100;
+
+      let results = [];
+      let offset = 0;
+      let total = Infinity;
+
+      while (offset < total) {
+        const url = `${BASE}?where=${WHERE}&select=${FIELDS}&limit=${LIMIT}&offset=${offset}&timezone=Europe%2FParis`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Erreur API: ${res.status}`);
+        const data = await res.json();
+        if (offset === 0) total = data.total_count;
+        results = results.concat(data.results);
+        offset += LIMIT;
+      }
+
+      return results;
+    }
+
+    // ── Build popup HTML ──────────────────────────────────────────────────────
+    function buildPopup(r) {
+      const isLycee = r.type_etablissement === 'Lycée';
+      const typeClass = isLycee ? 'lycee' : 'college';
+      const adresse = [r.adresse_1, r.code_postal, r.nom_commune].filter(Boolean).join(', ');
+      const tel = r.telephone ? `<div><strong>Tél :</strong> ${r.telephone}</div>` : '';
+      const mail = r.mail ? `<div><strong>Mail :</strong> <a href="mailto:${r.mail}">${r.mail}</a></div>` : '';
+
+      return `
+        <div class="popup-title">${r.nom_etablissement || 'Inconnu'}</div>
+        <span class="popup-type ${typeClass}">${r.type_etablissement}</span>
+        <div class="popup-info">
+          <div>${adresse}</div>
+          ${tel}
+          ${mail}
+        </div>
+      `;
+    }
+
+    // ── Render markers by filter ──────────────────────────────────────────────
+    function renderMarkers(filter) {
+      layerGroup.clearLayers();
+      const visible = filter === 'all'
+        ? allMarkers
+        : allMarkers.filter(m => m.kind === filter);
+
+      visible.forEach(m => layerGroup.addLayer(m.marker));
+    }
+
+    // ── Filter button handler ─────────────────────────────────────────────────
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('btn-' + filter).classList.add('active');
+      renderMarkers(filter);
+    }
+
+    // ── Main ──────────────────────────────────────────────────────────────────
+    (async () => {
+      try {
+        const records = await fetchAll();
+
+        let lyceeCount = 0, collegeCount = 0;
+
+        records.forEach(r => {
+          if (!r.latitude || !r.longitude) return;
+
+          const isLycee = r.type_etablissement === 'Lycée';
+          const kind = isLycee ? 'lycee' : 'college';
+          if (isLycee) lyceeCount++; else collegeCount++;
+
+          const marker = L.marker([r.latitude, r.longitude], { icon: icons[kind] })
+            .bindPopup(buildPopup(r), { maxWidth: 280 });
+
+          allMarkers.push({ kind, marker });
+        });
+
+        renderMarkers(currentFilter);
+
+        // Update stats
+        document.getElementById('count-lycee').textContent = lyceeCount;
+        document.getElementById('count-college').textContent = collegeCount;
+        document.getElementById('count-total').textContent = lyceeCount + collegeCount;
+
+        // Hide loading
+        document.getElementById('loading').style.display = 'none';
+
+      } catch (err) {
+        console.error(err);
+        document.getElementById('loading').style.display = 'none';
+        const banner = document.getElementById('error-banner');
+        banner.textContent = 'Erreur lors du chargement des données. Veuillez rafraîchir la page.';
+        banner.style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>
